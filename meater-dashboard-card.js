@@ -1,9 +1,61 @@
-const VERSION = "0.1.0";
+const VERSION = "0.1.1";
 const FIELDS = [
   ["internal", "Kernetemperatur"], ["ambient", "Omgivelsestemperatur"],
   ["target", "Måltemperatur"], ["cooking", "Tilberedning"],
   ["cook_state", "Tilberedningsstatus"], ["remaining", "Forventet sluttid"]
 ];
+// Use integration-owned translation keys, never entity names or temperature guesses.
+const SENSOR_KEYS = {internal:"internal",ambient:"ambient",target:"cook_target_temp",
+  cooking:"cook_name",cook_state:"cook_state",remaining:"cook_time_remaining"};
+function discoverProbes(registry, devices={}) {
+  const groups = new Map();
+  for (const entry of Object.values(registry || {})) {
+    const id = entry.entity_id ?? entry.ei;
+    const platform = entry.platform ?? entry.pl;
+    const device = entry.device_id ?? entry.di;
+    const key = entry.translation_key ?? entry.tk;
+    if (platform !== "meater" || !device || !id?.startsWith("sensor.") || entry.disabled_by) continue;
+    const field = Object.keys(SENSOR_KEYS).find(k => SENSOR_KEYS[k] === key);
+    if (!field) continue;
+    if (!groups.has(device)) groups.set(device, {id:device,fields:{},ambiguous:new Set()});
+    const group = groups.get(device);
+    if (group.fields[field] && group.fields[field] !== id) group.ambiguous.add(field);
+    group.fields[field] = id;
+  }
+  return [...groups.values()].map(({id,fields,ambiguous}) => {
+    for (const field of ambiguous) delete fields[field];
+    const d = devices[id];
+    return {id,fields,name:d?.name_by_user || d?.name || fields.internal || "MEATER "+id.slice(0,8)};
+  }).filter(p=>p.fields.internal).sort((a,b)=>a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+}
+function resolveConfig(config, probes) {
+  // Existing manually configured cards are kept intact.
+  if (config.manual || (!config.probe && config.internal)) return config;
+  const probe = config.probe ? probes.find(p=>p.id===config.probe) : probes.length===1 ? probes[0] : undefined;
+  return probe ? {...probe.fields} : null;
+}
+function registryFor(host,hass) {
+  const live = hass.entities;
+  // The frontend normally exposes expanded registry entries. The documented
+  // compact websocket endpoint is a fallback for other frontend versions.
+  const entries = Object.values(live || {});
+  if (entries.some(e=>(e.platform??e.pl)==="meater" && (e.translation_key??e.tk))) return live;
+  if (host._registryConnection !== hass.connection) {
+    host._registryConnection = hass.connection;
+    host._registry = undefined;
+    host._registryRequested = false;
+  }
+  if (!host._registryRequested && typeof hass.callWS === "function") {
+    host._registryRequested = true;
+    const connection = hass.connection;
+    Promise.resolve().then(()=>hass.callWS({type:"config/entity_registry/list_for_display"})).then(result=>{
+      if (host._registryConnection !== connection) return;
+      host._registry = result.entities || [];
+      host._render();
+    }).catch(()=>{});
+  }
+  return host._registry || live || {};
+}
 const unavailable = s => !s || ["unknown", "unavailable", ""].includes(s.state);
 function celsius(s) {
   if (unavailable(s) || typeof s.state !== "string" || !s.state.trim()) return null;
@@ -84,7 +136,7 @@ class MeaterDashboardCard extends HTMLElement {
       </ha-card>`;
   }
   setConfig(config) {
-    if (!config || typeof config.internal !== "string" || !config.internal.startsWith("sensor.")) throw new Error("Vælg en sensor til kernetemperatur (internal).");
+    if (!config || (config.internal && (typeof config.internal !== "string" || !config.internal.startsWith("sensor.")))) throw new Error("Kernetemperaturen skal være en sensor.");
     this._config = {...config};
     this._render();
   }
@@ -94,13 +146,19 @@ class MeaterDashboardCard extends HTMLElement {
   getCardSize() { return 5; }
   static getConfigElement() { return document.createElement("meater-dashboard-card-editor"); }
   static getStubConfig(hass) {
-    const states = Object.values(hass?.states || {});
-    const found = states.find(s => s.entity_id.startsWith("sensor.") && /meater/i.test(s.entity_id) && /internal|kerne/i.test(s.entity_id));
-    return {internal:found?.entity_id || "sensor.meater_internal_temperature"};
+    const probes = discoverProbes(hass?.entities,hass?.devices);
+    return probes.length===1 ? {probe:probes[0].id} : {title:"MEATER LIVE"};
   }
   _render() {
     if (!this._hass || !this._config) return;
-    const m = model(this._config,this._hass.states);
+    const probes = discoverProbes(registryFor(this,this._hass),this._hass.devices);
+    const resolved = resolveConfig(this._config,probes);
+    const m = model(resolved || {},this._hass.states);
+    if (!resolved) {
+      m.status = this._config.probe ? "Den valgte MEATER-probe blev ikke fundet" :
+        probes.length>1 ? "Vælg en MEATER-probe i kortets indstillinger" :
+          "Afventer MEATER-probe fra Home Assistant";
+    }
     const el = id => this.shadowRoot.getElementById(id);
     const set = (id,val) => el(id).textContent=val;
     set("title",this._config.title || "MEATER LIVE");
@@ -118,25 +176,59 @@ class MeaterCardEditor extends HTMLElement {
   set hass(hass){this._hass=hass;this._render();}
   _render(){
     if(!this._config||!this._hass)return;
+    const probes=discoverProbes(registryFor(this,this._hass),this._hass.devices);
+    const manual=!!(this._config.manual || (!this._config.probe && this._config.internal));
     if(!this._built){
       this._built=true;
-      const style=document.createElement("style");style.textContent=":host{display:block} label{display:block;font-size:12px;margin:12px 0 4px} input{box-sizing:border-box;width:100%;padding:8px;color:var(--primary-text-color);background:var(--card-background-color);border:1px solid var(--divider-color);border-radius:4px} ha-entity-picker{display:block}";
+      const style=document.createElement("style");style.textContent=":host{display:block} label{display:block;font-size:12px;margin:12px 0 4px} input,select{box-sizing:border-box;width:100%;padding:10px;color:var(--primary-text-color);background:var(--card-background-color);border:1px solid var(--divider-color);border-radius:4px} ha-entity-picker{display:block;margin-top:12px} p{color:var(--secondary-text-color);font-size:13px}";
       this.shadowRoot.append(style);
       const title=document.createElement("input");title.placeholder="MEATER LIVE";title.setAttribute("aria-label","Titel");title.addEventListener("change",()=>this._change("title",title.value));this.shadowRoot.append(title);this._title=title;
+      const label=document.createElement("label");label.textContent="MEATER-probe";label.htmlFor="probe";this.shadowRoot.append(label);
+      const select=document.createElement("select");select.id="probe";select.addEventListener("change",()=>this._selectProbe(select.value));this.shadowRoot.append(select);this._select=select;
+      this._info=document.createElement("p");this._info.setAttribute("role","status");this.shadowRoot.append(this._info);
+      this._manual=document.createElement("div");this.shadowRoot.append(this._manual);
       this._pickers={};
       for(const [key,label] of FIELDS){
-        const l=document.createElement("label");l.textContent=label+(key==="internal"?" *":" (valgfri)");this.shadowRoot.append(l);
-        const picker=document.createElement("ha-entity-picker");picker.includeDomains=["sensor"];picker.allowCustomEntity=true;picker.label=label;
-        picker.addEventListener("value-changed",e=>{if(e.detail?.value!==this._config[key]) this._change(key,e.detail?.value);});
-        this._pickers[key]=picker;this.shadowRoot.append(picker);
+        const picker=document.createElement("ha-entity-picker");picker.includeDomains=["sensor"];picker.allowCustomEntity=true;picker.label=label+(key==="internal"?" *":" (valgfri)");
+        picker.addEventListener("value-changed",e=>{if(!this._manual.hidden && (e.detail?.value||"")!==(this._config[key]||"")) this._change(key,e.detail?.value);});
+        this._pickers[key]=picker;this._manual.append(picker);
       }
     }
-    this._title.value=this._config.title||"";
-    for(const [key,picker] of Object.entries(this._pickers)){picker.hass=this._hass;picker.value=this._config[key]||"";}
+    const options=[["","Automatisk registrering (én probe)"],...probes.map(p=>[p.id,p.name]),["__manual","Manuel konfiguration (avanceret)"]];
+    if(this._config.probe && !probes.some(p=>p.id===this._config.probe)) options.splice(-1,0,[this._config.probe,"Valgt probe (ikke fundet)"]);
+    const signature=JSON.stringify(options);
+    if(this._optionsSignature!==signature){
+      this._optionsSignature=signature;
+      this._select.replaceChildren(...options.map(([value,name])=>{const o=document.createElement("option");o.value=value;o.textContent=name;return o;}));
+    }
+    this._select.value=manual?"__manual":this._config.probe||"";
+    if(this._title.value!==(this._config.title||""))this._title.value=this._config.title||"";
+    this._manual.hidden=!manual;
+    const resolved=resolveConfig(this._config,probes);
+    this._info.textContent=manual?"Vælg sensorer fra samme probe.":
+      resolved ? FIELDS.filter(([key])=>resolved[key]).length+" af "+FIELDS.length+" MEATER-sensorer fundet automatisk." :
+      this._config.probe?"Den valgte probe er ikke fundet.":probes.length>1?"Flere prober fundet. Vælg den ønskede probe.":"Ingen MEATER-probe fundet endnu. Kontrollér MEATER-integrationen.";
+    if(manual)for(const [key,picker] of Object.entries(this._pickers)){picker.hass=this._hass;picker.value=this._config[key]||"";}
+  }
+  _selectProbe(value){
+    const config={...this._config};
+    if(value==="__manual"){
+      const resolved=resolveConfig(config,discoverProbes(registryFor(this,this._hass),this._hass.devices));
+      if(resolved)for(const [key] of FIELDS)if(resolved[key])config[key]=resolved[key];
+      delete config.probe;config.manual=true;
+    }else{
+      for(const [key] of FIELDS)delete config[key];
+      delete config.manual;
+      if(value)config.probe=value;else delete config.probe;
+    }
+    this._emit(config);
   }
   _change(key,value){
     const config={...this._config};if(value)config[key]=value;else delete config[key];
-    this._config=config;this.dispatchEvent(new CustomEvent("config-changed",{detail:{config},bubbles:true,composed:true}));
+    this._emit(config);
+  }
+  _emit(config){
+    this._config=config;this._render();this.dispatchEvent(new CustomEvent("config-changed",{detail:{config},bubbles:true,composed:true}));
   }
 }
 if(!customElements.get("meater-dashboard-card"))customElements.define("meater-dashboard-card",MeaterDashboardCard);
@@ -144,4 +236,4 @@ if(!customElements.get("meater-dashboard-card-editor"))customElements.define("me
 window.customCards=window.customCards||[];
 if(!window.customCards.some(c=>c.type==="meater-dashboard-card"))window.customCards.push({type:"meater-dashboard-card",name:"MEATER Dashboard Card",description:"Live temperaturer fra Home Assistants MEATER-integration",preview:true});
 console.info("MEATER Dashboard Card "+VERSION);
-export {celsius,temp,remaining,model,status};
+export {celsius,temp,remaining,model,status,discoverProbes,resolveConfig,registryFor};
