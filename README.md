@@ -1,4 +1,4 @@
-# MEATER Dashboard Card v0.1.0
+# MEATER Dashboard Card v0.1.1
 
 Uofficielt, selvstændigt Lovelace-dashboardkort til Home Assistant, inspireret af MEATER Desktop Widget. Kortet henter ikke selv data fra MEATER Cloud; det viser sensorer fra Home Assistants officielle MEATER-integration. Ingen ekstra konto, API-token eller baggrundsproces.
 
@@ -51,7 +51,7 @@ Læg aldrig adgangskoder eller tokens i www-mappen; filer herfra kan tilgås ude
 
 1. Åbn din brugerprofil i Home Assistant.
 2. Aktivér **Avanceret tilstand**, hvis den ikke allerede er aktiveret.
-3. Gå til **Indstillinger → Dashboards**.
+3. Gå til **Indstillinger → Betjeningspaneler (Dashboards)**.
 4. Klik på de tre prikker øverst til højre, og vælg **Ressourcer**.
 5. Klik på **Tilføj ressource**.
 6. Indtast URL: `/local/meater-dashboard-card.js`.
@@ -68,9 +68,8 @@ Har du allerede registreret den samme ressource, skal du ikke oprette endnu en.
 3. Klik på **Tilføj kort**.
 4. Søg efter **MEATER Dashboard Card**.
 5. Vælg kortet.
-6. Vælg kernetemperatursensoren fra din MEATER-probe.
-7. Vælg derefter de øvrige sensorer fra samme probe: omgivelsestemperatur, måltemperatur, tilberedning, status og forventet sluttid.
-8. Klik på **Gem**, og afslut dashboardredigeringen.
+6. Har du én MEATER-probe, findes dens sensorer automatisk. Har du flere, vælger du den ønskede probe i listen.
+7. Kontrollér, hvor mange af de seks sensorer der er fundet, og klik på **Gem**. Afslut dashboardredigeringen.
 
 Hvis kortet ikke vises i kortvælgeren, kan du vælge **Manuelt** og bruge YAML-eksemplet under Konfiguration.
 
@@ -84,11 +83,21 @@ Hvis kortet ikke vises i kortvælgeren, kan du vælge **Manuelt** og bruge YAML-
 
 Hvis Home Assistant viser "Custom element doesn't exist", kontrollér filplaceringen og ressource-URL'en i trin 3–4, og genindlæs browseren igen.
 
-Ved senere opdateringer skal du erstatte JavaScript-filen på samme placering og genindlæse browseren. Hvis en gammel version fortsat vises, kan du ændre ressource-URL'en til eksempelvis `/local/meater-dashboard-card.js?v=0.1.0` med det relevante versionsnummer.
+Ved senere opdateringer skal du erstatte JavaScript-filen på samme placering og genindlæse browseren. Hvis en gammel version fortsat vises, kan du ændre ressource-URL'en til eksempelvis `/local/meater-dashboard-card.js?v=0.1.1` med det relevante versionsnummer.
 
 ## Konfiguration
 
-Vælg de relevante sensorer fra **samme MEATER-probe** i kortets editor; kun kernetemperaturen er obligatorisk. Alternativt brug manual YAML-konfiguration (eksempelnavne skal erstattes med dine faktiske entity IDs):
+Kortet finder automatisk sensorer fra den officielle MEATER-integration ved hjælp af Home Assistants enhedsregister. Omdøbte entiteter understøttes, og sensorer fra forskellige prober blandes ikke. Med én probe er det tilstrækkeligt at tilføje kortet og gemme. Ved flere prober vælges den ønskede probe i konfigurationen.
+
+En automatisk YAML-konfiguration til én probe er:
+
+```yaml
+type: custom:meater-dashboard-card
+```
+
+Ved flere prober kan du vælge enheden i den grafiske editor; dens enheds-ID gemmes i konfigurationen som `probe`.
+
+Eksisterende kort med manuelt valgte entiteter bevarer deres konfiguration. Vælg din probe i editorens liste for at skifte til automatisk registrering. Manuel konfiguration er stadig tilgængelig som avanceret alternativ (eksempelnavne skal erstattes med dine faktiske entity IDs):
 
 ```yaml
 type: custom:meater-dashboard-card
@@ -104,7 +113,7 @@ show_help: true
 
 Time remaining skal være integrationens timestamp-sensor for forventet sluttid, ikke et antal minutter. Temperaturer vises i Celsius (Fahrenheit konverteres). Ét kort pr. probe; tilføj flere kort for flere samtidige prober.
 
-Kortet viser om HA har tilgængelige temperaturdata, ikke om selve probens Cloud-data med sikkerhed er friske. Home Assistant bestemmer sensoropdateringerne. Behold MEATER-appens egne alarmer. v0.1.0 er testet med simulerede sensorer; manuel test i en rigtig HA-installation afventer.
+Kortet viser om HA har tilgængelige temperaturdata, ikke om selve probens Cloud-data med sikkerhed er friske. Home Assistant bestemmer sensoropdateringerne. Behold MEATER-appens egne alarmer. v0.1.0 er installeret og har vist kernetemperatur i en rigtig HA-installation. Automatisk registrering i v0.1.1 er testet med simulerede registre; ny praktisk test afventer.
 
 ## Udvikling
 
