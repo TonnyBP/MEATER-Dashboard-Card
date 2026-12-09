@@ -1,0 +1,147 @@
+const VERSION = "0.1.0";
+const FIELDS = [
+  ["internal", "Kernetemperatur"], ["ambient", "Omgivelsestemperatur"],
+  ["target", "Måltemperatur"], ["cooking", "Tilberedning"],
+  ["cook_state", "Tilberedningsstatus"], ["remaining", "Forventet sluttid"]
+];
+const unavailable = s => !s || ["unknown", "unavailable", ""].includes(s.state);
+function celsius(s) {
+  if (unavailable(s) || typeof s.state !== "string" || !s.state.trim()) return null;
+  let n = Number(s.state);
+  if (!Number.isFinite(n)) return null;
+  const unit = s.attributes?.unit_of_measurement;
+  if (unit === "°F") n = (n - 32) * 5 / 9;
+  return unit === "°C" || unit === "°F" ? n : null;
+}
+function temp(s) {
+  const n = celsius(s);
+  return n === null ? "—" : new Intl.NumberFormat("da-DK", {minimumFractionDigits:1, maximumFractionDigits:1}).format(n) + " °C";
+}
+function remaining(s, now = Date.now()) {
+  if (unavailable(s)) return {duration:"—", finish:"—"};
+  const time = Date.parse(s.state);
+  if (!Number.isFinite(time)) return {duration:"—", finish:"—"};
+  const minutes = Math.max(0, Math.ceil((time-now)/60000));
+  return {duration:minutes >= 60 ? Math.floor(minutes/60)+" t "+minutes%60+" min" : minutes+" min",
+    finish:new Intl.DateTimeFormat("da-DK",{hour:"2-digit",minute:"2-digit"}).format(time)};
+}
+function status(s) {
+  if (unavailable(s)) return "Ingen aktiv tilberedning";
+  const key = String(s.state).toLowerCase().replace(/_/g," ");
+  return ({"not started":"Ikke startet","configured":"Klar til start","started":"Tilberedning i gang","ready for resting":"Klar til hvile","resting":"Hviler","finished":"Færdig","slightly underdone":"Lidt undertilberedt","slightly overdone":"Lidt overtilberedt","overcook!":"Overtilberedt"})[key] || s.state;
+}
+function model(config, states, now=Date.now()) {
+  const get = k => states[config[k]];
+  const core = get("internal"), target = get("target"), ambient = get("ambient");
+  const valid = celsius(core) !== null;
+  const n = celsius(core), t = celsius(target);
+  const duration = valid ? remaining(get("remaining"), now) : {duration:"—",finish:"—"};
+  return {
+    online:valid, core:temp(core), target:valid?temp(target):"—", ambient:valid?temp(ambient):"—",
+    cooking:valid&&!unavailable(get("cooking"))?get("cooking").state:"Ingen aktiv tilberedning",
+    status:valid?status(get("cook_state")):"Ingen probedata fra Home Assistant",
+    progress:valid&&t!==null&&t>0?Math.max(0,Math.min(100,n/t*100)):0,
+    ...duration
+  };
+}
+class MeaterDashboardCard extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({mode:"open"});
+    this.shadowRoot.innerHTML = `
+      <style>
+      :host{display:block;color:var(--primary-text-color);font-family:var(--paper-font-body1_-_font-family,inherit)}
+      ha-card{padding:18px;box-sizing:border-box;overflow:hidden}
+      header{display:flex;align-items:center;gap:10px;justify-content:space-between;margin-bottom:12px}
+      h2{font-size:21px;margin:0;font-weight:650} .badge{font-size:11px;font-weight:bold;border-radius:20px;padding:5px 9px;background:var(--secondary-background-color);color:var(--secondary-text-color)}
+      .badge.online{color:#137a59;background:#c9f3e5}.badge.offline{color:#985018;background:#ffe8ce}
+      .muted,.label{color:var(--secondary-text-color);font-size:12px}.label{letter-spacing:.03em;text-transform:uppercase}
+      .cook{margin:12px 0;font-weight:600;font-size:17px}
+      .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}
+      .metric{min-width:0;background:var(--secondary-background-color);border-radius:10px;padding:12px;box-sizing:border-box}
+      .value{font-size:clamp(20px,5vw,29px);font-weight:600;overflow-wrap:anywhere;line-height:1.3}
+      .core{color:var(--success-color,#219b75)}.ambient{color:var(--warning-color,#d78831)}
+      .track{height:7px;background:var(--divider-color,#aaa);border-radius:12px;overflow:hidden}
+      .fill{height:100%;width:0;background:var(--success-color,#219b75);transition:width .25s ease}
+      .details{margin-top:12px;line-height:1.5}.help{font-size:11px;color:var(--secondary-text-color);margin-top:12px;line-height:1.5}
+      @media(max-width:300px){.pair{grid-template-columns:1fr}}
+      @media(prefers-reduced-motion:reduce){.fill{transition:none}}
+      </style>
+      <ha-card>
+        <header><h2 id="title">MEATER LIVE</h2><span id="badge" class="badge">Afventer</span></header>
+        <div id="cook" class="cook">Afventer data</div>
+        <div class="pair">
+          <div class="metric"><div class="label">Kernetemperatur</div><div class="value core" id="core">—</div></div>
+          <div class="metric"><div class="label">Måltemperatur</div><div class="value" id="target">—</div></div>
+        </div>
+        <div class="track" role="progressbar" aria-label="Temperatur i forhold til mål" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progress"><div class="fill" id="fill"></div></div>
+        <div class="pair">
+          <div><div class="label">Omgivelser ved proben</div><div class="value ambient" id="ambient">—</div></div>
+          <div><div class="label">Tid tilbage</div><div class="value" id="duration">—</div></div>
+        </div>
+        <div class="details"><div id="state"></div><div class="muted" id="finish"></div></div>
+        <div class="help" id="help">Bluetooth-modeller: Hold MEATER-appen aktiv i Bluetooth-rækkevidde og logget ind på Cloud. Wi-Fi-modeller skal selv være forbundet til Cloud. Visningen supplerer MEATER-appens alarmer.</div>
+      </ha-card>`;
+  }
+  setConfig(config) {
+    if (!config || typeof config.internal !== "string" || !config.internal.startsWith("sensor.")) throw new Error("Vælg en sensor til kernetemperatur (internal).");
+    this._config = {...config};
+    this._render();
+  }
+  set hass(hass) { this._hass = hass; this._render(); }
+  connectedCallback() { this._timer ||= setInterval(()=>this._render(), 15000); this._render(); }
+  disconnectedCallback() { clearInterval(this._timer); this._timer = null; }
+  getCardSize() { return 5; }
+  static getConfigElement() { return document.createElement("meater-dashboard-card-editor"); }
+  static getStubConfig(hass) {
+    const states = Object.values(hass?.states || {});
+    const found = states.find(s => s.entity_id.startsWith("sensor.") && /meater/i.test(s.entity_id) && /internal|kerne/i.test(s.entity_id));
+    return {internal:found?.entity_id || "sensor.meater_internal_temperature"};
+  }
+  _render() {
+    if (!this._hass || !this._config) return;
+    const m = model(this._config,this._hass.states);
+    const el = id => this.shadowRoot.getElementById(id);
+    const set = (id,val) => el(id).textContent=val;
+    set("title",this._config.title || "MEATER LIVE");
+    set("badge",m.online?"DATA TILGÆNGELIGE":"INGEN DATA");
+    el("badge").className="badge "+(m.online?"online":"offline");
+    set("cook",m.cooking);set("core",m.core);set("target",m.target);set("ambient",m.ambient);set("duration",m.duration);
+    set("state","Status: "+m.status);set("finish","Forventet færdig: "+m.finish);
+    el("fill").style.width=m.progress+"%";el("progress").setAttribute("aria-valuenow",String(Math.round(m.progress)));
+    el("help").hidden=this._config.show_help===false && m.online;
+  }
+}
+class MeaterCardEditor extends HTMLElement {
+  constructor(){super();this.attachShadow({mode:"open"});}
+  setConfig(config){this._config={...config};this._render();}
+  set hass(hass){this._hass=hass;this._render();}
+  _render(){
+    if(!this._config||!this._hass)return;
+    if(!this._built){
+      this._built=true;
+      const style=document.createElement("style");style.textContent=":host{display:block} label{display:block;font-size:12px;margin:12px 0 4px} input{box-sizing:border-box;width:100%;padding:8px;color:var(--primary-text-color);background:var(--card-background-color);border:1px solid var(--divider-color);border-radius:4px} ha-entity-picker{display:block}";
+      this.shadowRoot.append(style);
+      const title=document.createElement("input");title.placeholder="MEATER LIVE";title.setAttribute("aria-label","Titel");title.addEventListener("change",()=>this._change("title",title.value));this.shadowRoot.append(title);this._title=title;
+      this._pickers={};
+      for(const [key,label] of FIELDS){
+        const l=document.createElement("label");l.textContent=label+(key==="internal"?" *":" (valgfri)");this.shadowRoot.append(l);
+        const picker=document.createElement("ha-entity-picker");picker.includeDomains=["sensor"];picker.allowCustomEntity=true;picker.label=label;
+        picker.addEventListener("value-changed",e=>{if(e.detail?.value!==this._config[key]) this._change(key,e.detail?.value);});
+        this._pickers[key]=picker;this.shadowRoot.append(picker);
+      }
+    }
+    this._title.value=this._config.title||"";
+    for(const [key,picker] of Object.entries(this._pickers)){picker.hass=this._hass;picker.value=this._config[key]||"";}
+  }
+  _change(key,value){
+    const config={...this._config};if(value)config[key]=value;else delete config[key];
+    this._config=config;this.dispatchEvent(new CustomEvent("config-changed",{detail:{config},bubbles:true,composed:true}));
+  }
+}
+if(!customElements.get("meater-dashboard-card"))customElements.define("meater-dashboard-card",MeaterDashboardCard);
+if(!customElements.get("meater-dashboard-card-editor"))customElements.define("meater-dashboard-card-editor",MeaterCardEditor);
+window.customCards=window.customCards||[];
+if(!window.customCards.some(c=>c.type==="meater-dashboard-card"))window.customCards.push({type:"meater-dashboard-card",name:"MEATER Dashboard Card",description:"Live temperaturer fra Home Assistants MEATER-integration",preview:true});
+console.info("MEATER Dashboard Card "+VERSION);
+export {celsius,temp,remaining,model,status};

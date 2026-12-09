@@ -1,0 +1,12 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+globalThis.HTMLElement=class {};
+globalThis.customElements={get:()=>undefined,define:()=>{}};
+globalThis.window={};
+const {model,temp,remaining,status}=await import("../meater-dashboard-card.js");
+const s=(state,unit)=>({state,attributes:{unit_of_measurement:unit}});
+test("temperature units",()=>{assert.equal(temp(s("32.3","°C")),"32,3 °C");assert.equal(temp(s("212","°F")),"100,0 °C");assert.equal(temp(s("unavailable","°C")),"—");assert.equal(temp(s("32","K")),"—");});
+test("remaining timestamp",()=>{assert.equal(remaining(s("2026-12-09T18:00:00Z"),Date.parse("2026-12-09T17:06:00Z")).duration,"54 min");assert.equal(remaining(s("unknown")).duration,"—");});
+test("fresh data and progress",()=>{const m=model({internal:"a",target:"b",ambient:"c"},{a:s("35","°C"),b:s("70","°C"),c:s("160","°C")});assert.equal(m.online,true);assert.equal(m.progress,50);assert.equal(m.ambient,"160,0 °C");});
+test("unavailable probe hides other measurements",()=>{const m=model({internal:"a",target:"b"},{a:s("unavailable"),b:s("70","°C")});assert.equal(m.online,false);assert.equal(m.target,"—");assert.equal(m.progress,0);});
+test("state translation",()=>{assert.equal(status(s("ready_for_resting")),"Klar til hvile");});
