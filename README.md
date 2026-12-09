@@ -25,10 +25,11 @@ Følg trinene i rækkefølge. Det er ikke nødvendigt at gøre repositoryet offe
 
 ### 2. Download dashboardkortet
 
-1. Log ind på GitHub.
-2. Åbn [meater-dashboard-card.js](https://github.com/TonnyBP/MEATER-Dashboard-Card/blob/main/meater-dashboard-card.js).
-3. Vælg **Download raw file** (downloadikonet).
-4. Kontrollér, at filen hedder præcis `meater-dashboard-card.js`, ikke `meater-dashboard-card.js.txt`.
+1. Åbn [meater-dashboard-card.js](https://github.com/TonnyBP/MEATER-Dashboard-Card/blob/main/meater-dashboard-card.js).
+2. Vælg **Download raw file** (downloadikonet).
+3. Kontrollér, at filen hedder præcis `meater-dashboard-card.js`, ikke `meater-dashboard-card.js.txt`.
+
+**Bemærk under test:** Så længe repositoryet er privat, skal du være logget ind med adgang til det. Når repositoryet bliver offentligt, kan filen downloades uden en GitHub-konto.
 
 ### 3. Kopiér filen til Home Assistant
 
