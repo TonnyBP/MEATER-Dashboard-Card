@@ -14,10 +14,76 @@ HACS kræver et offentligt repository. Ved privat repository benyttes manuel ins
 
 ## Manuel installation (også uden HACS)
 
-Download meater-dashboard-card.js fra repositoryet. 
-Kopiér den til Home Assistants konfigurationsmappe, under www/meater-dashboard-card.js. 
-Tilføj ressourcen /local/meater-dashboard-card.js som JavaScript module under Indstillinger → Dashboards → Ressourcer (avanceret tilstand kan være nødvendig). 
-Genindlæs browseren.
+Følg trinene i rækkefølge. Det er ikke nødvendigt at gøre repositoryet offentligt eller installere kortet gennem HACS.
+
+### 1. Kontrollér MEATER-integrationen
+
+1. Åbn Home Assistant.
+2. Gå til **Indstillinger → Enheder og tjenester**.
+3. Kontrollér, at den officielle **Meater**-integration er tilføjet. Hvis ikke, vælg **Tilføj integration**, søg efter Meater, og følg loginvejledningen.
+4. Kontrollér, at MEATER-integrationen har registreret din probe, og at kernetemperaturen er tilgængelig. Tag om nødvendigt proben i brug og forbind den til MEATER Cloud.
+
+### 2. Download dashboardkortet
+
+1. Log ind på GitHub.
+2. Åbn [meater-dashboard-card.js](https://github.com/TonnyBP/MEATER-Dashboard-Card/blob/main/meater-dashboard-card.js).
+3. Vælg **Download raw file** (downloadikonet).
+4. Kontrollér, at filen hedder præcis `meater-dashboard-card.js`, ikke `meater-dashboard-card.js.txt`.
+
+### 3. Kopiér filen til Home Assistant
+
+1. Åbn Home Assistants konfigurationsmappe, eksempelvis via File editor eller Samba Share, hvis du allerede har en af dem installeret.
+2. Find mappen, der indeholder `configuration.yaml`.
+3. Åbn undermappen `www`. Hvis den ikke findes, skal du oprette den.
+4. Kopiér den downloadede JavaScript-fil til `www`.
+5. Kontrollér, at filen ligger på denne placering:
+
+   `/config/www/meater-dashboard-card.js`
+
+   Konfigurationsmappens navn kan variere afhængigt af filværktøjet; det er vigtigt, at `www` ligger ved siden af `configuration.yaml`.
+
+6. **Kun hvis du lige har oprettet www-mappen:** Genstart Home Assistant én gang, så mappen bliver tilgængelig under /local/.
+
+Læg aldrig adgangskoder eller tokens i www-mappen; filer herfra kan tilgås uden login.
+
+### 4. Registrér JavaScript-filen som en dashboardressource
+
+1. Åbn din brugerprofil i Home Assistant.
+2. Aktivér **Avanceret tilstand**, hvis den ikke allerede er aktiveret.
+3. Gå til **Indstillinger → Dashboards**.
+4. Klik på de tre prikker øverst til højre, og vælg **Ressourcer**.
+5. Klik på **Tilføj ressource**.
+6. Indtast URL: `/local/meater-dashboard-card.js`.
+7. Vælg ressourcetypen **JavaScript-modul (JavaScript module)**.
+8. Klik på **Opret/Gem**.
+9. Genindlæs browseren (på Windows kan du bruge Ctrl+F5).
+
+Har du allerede registreret den samme ressource, skal du ikke oprette endnu en.
+
+### 5. Tilføj MEATER-kortet på dit dashboard
+
+1. Åbn det dashboard, hvor du vil vise MEATER.
+2. Vælg **Rediger dashboard** (blyanten eller menuen med tre prikker).
+3. Klik på **Tilføj kort**.
+4. Søg efter **MEATER Dashboard Card**.
+5. Vælg kortet.
+6. Vælg kernetemperatursensoren fra din MEATER-probe.
+7. Vælg derefter de øvrige sensorer fra samme probe: omgivelsestemperatur, måltemperatur, tilberedning, status og forventet sluttid.
+8. Klik på **Gem**, og afslut dashboardredigeringen.
+
+Hvis kortet ikke vises i kortvælgeren, kan du vælge **Manuelt** og bruge YAML-eksemplet under Konfiguration.
+
+### 6. Kontrollér installationen
+
+1. Kontrollér, at kortet viser din kernetemperatur.
+2. Sammenlign med MEATER-appen.
+3. Kontrollér måltemperatur, omgivelsestemperatur og tilberedningsstatus, når en tilberedning er i gang.
+4. Kontrollér, at kortet opdateres, når Home Assistant modtager nye sensordata.
+5. Hvis kortet viser "Ingen data", kontrollér den valgte sensor og MEATER Cloud-forbindelsen.
+
+Hvis Home Assistant viser "Custom element doesn't exist", kontrollér filplaceringen og ressource-URL'en i trin 3–4, og genindlæs browseren igen.
+
+Ved senere opdateringer skal du erstatte JavaScript-filen på samme placering og genindlæse browseren. Hvis en gammel version fortsat vises, kan du ændre ressource-URL'en til eksempelvis `/local/meater-dashboard-card.js?v=0.1.0` med det relevante versionsnummer.
 
 ## Konfiguration
 
