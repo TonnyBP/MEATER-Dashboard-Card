@@ -14,7 +14,10 @@ HACS kræver et offentligt repository. Ved privat repository benyttes manuel ins
 
 ## Manuel installation (også uden HACS)
 
-Download meater-dashboard-card.js fra repositoryet. Kopiér den til Home Assistants konfigurationsmappe, under www/meater-dashboard-card.js. Tilføj ressourcen /local/meater-dashboard-card.js som JavaScript module under Indstillinger → Dashboards → Ressourcer (avanceret tilstand kan være nødvendig). Genindlæs browseren.
+Download meater-dashboard-card.js fra repositoryet. 
+Kopiér den til Home Assistants konfigurationsmappe, under www/meater-dashboard-card.js. 
+Tilføj ressourcen /local/meater-dashboard-card.js som JavaScript module under Indstillinger → Dashboards → Ressourcer (avanceret tilstand kan være nødvendig). 
+Genindlæs browseren.
 
 ## Konfiguration
 
