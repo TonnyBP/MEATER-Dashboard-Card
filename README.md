@@ -121,3 +121,6 @@ Ingen eksterne JavaScript-afhængigheder. Kør npm test (Node 20+).
 
 ## v0.1.6 – Enhanced (test)
 Understøtter både MEATER og MEATER Enhanced. Automatisk valg foretrækker Enhanced, hvis der er én Enhanced-probe. Eksisterende eksplicitte valg bevares; vælg den nye probe i editoren for at migrere et eksisterende kort. Enhanced viser Cloud-tidsstempel, status og seneste API-svar. Forældede data skjules. Den oprindelige integration bruger fortsat HA-tilgængelighed som før.
+
+## v0.1.7
+Antal API-forespørgsler fjernet fra dashboardet. Tælleren bevares under diagnostik i MEATER Enhanced. Tidspunkt for seneste API-svar og HTTP-status vises fortsat.
