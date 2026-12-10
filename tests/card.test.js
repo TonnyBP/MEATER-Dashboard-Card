@@ -77,3 +77,23 @@ test("offline sensor hides every value and reconnect restores them",()=>{
   states.a={...s("24","°C"),last_updated:"2026-12-10T07:59:30Z"};
   assert.equal(model(config,states,now).online,true);
 });
+const enhancedEntries=(device,prefix)=>[...entries(device,prefix).filter(e=>e.translation_key!=="cook_time_remaining"),...["cook_finish","connection_state","cloud_updated_at"].map(translation_key=>({entity_id:"sensor."+prefix+"_"+translation_key,device_id:device,translation_key}))].map(e=>({...e,platform:"meater_enhanced"}));
+test("Enhanced automatic detection prefers enhanced over old integration and uses finish timestamp",()=>{
+  const probes=discoverProbes([...entries("old","old"),...enhancedEntries("new","new")]);
+  const c=resolveConfig({},probes);
+  assert.equal(c.internal,"sensor.new_internal");assert.equal(c.remaining,"sensor.new_cook_finish");assert.equal(c.connection,"sensor.new_connection_state");
+  assert.equal(resolveConfig({probe:"old"},probes).internal,"sensor.old_internal");
+});
+test("Enhanced online data uses actual Cloud timestamp and estimated finish",()=>{
+  const c={enhanced:true,internal:"a",target:"b",connection:"c",cloud_updated:"d",remaining:"e"};
+  const states={a:s("24.3","°C"),b:s("30","°C"),c:{state:"online",attributes:{http_status:200,request_count:3}},d:s("2026-12-10T07:59:30Z"),e:s("2026-12-10T08:30:00Z")};
+  const m=model(c,states,now);
+  assert.equal(m.online,true);assert.equal(m.badge,"ONLINE");assert.equal(m.duration,"30 min");assert.match(m.age.text,/30 sek siden/);assert.equal(m.api.http_status,200);
+  states.c.state="stale";assert.equal(model(c,states,now).core,"—");assert.equal(model(c,states,now).badge,"FORÆLDEDE DATA");
+  states.c.state="offline";assert.equal(model(c,states,now).badge,"OFFLINE");
+  states.c.state="online";assert.equal(model(c,states,now+180000).target,"—");
+  states.d.state="unknown";assert.equal(model(c,states,now).online,false);
+});
+test("Enhanced missing status never shows temperatures as live",()=>{
+  assert.equal(model({enhanced:true,internal:"a"},{a:s("23","°C")},now).online,false);
+});
