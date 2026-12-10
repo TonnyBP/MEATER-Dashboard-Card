@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 globalThis.HTMLElement=class {};
 globalThis.customElements={get:()=>undefined,define:()=>{}};
 globalThis.window={};
-const {model,temp,remaining,status,discoverProbes,resolveConfig,registryFor}=await import("../meater-dashboard-card.js");
+const {model,temp,remaining,status,discoverProbes,resolveConfig,registryFor,measurementAge}=await import("../meater-dashboard-card.js");
 const s=(state,unit)=>({state,attributes:{unit_of_measurement:unit}});
 test("temperature units",()=>{assert.equal(temp(s("32.3","°C")),"32,3 °C");assert.equal(temp(s("212","°F")),"100,0 °C");assert.equal(temp(s("unavailable","°C")),"—");assert.equal(temp(s("32","K")),"—");});
 test("remaining timestamp",()=>{assert.equal(remaining(s("2026-12-09T18:00:00Z"),Date.parse("2026-12-09T17:06:00Z")).duration,"54 min");assert.equal(remaining(s("unknown")).duration,"—");});
@@ -53,4 +53,23 @@ test("registry fallback uses documented websocket endpoint",async()=>{
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(discoverProbes(registryFor(host,hass)).length,1);
   assert.equal(calls,1);assert.equal(renders,1);
+});
+
+const now=Date.parse("2026-12-10T08:00:00Z");
+test("latest HA report takes precedence over unchanged value",()=>{
+  const state={...s("24.3","°C"),last_updated:"2026-12-10T07:00:00Z",last_reported:"2026-12-10T07:59:30Z"};
+  const m=model({internal:"a"},{a:state},now);
+  assert.equal(m.old,false);assert.match(m.age.text,/Senest rapporteret til HA/);assert.match(m.age.text,/30 sek siden/);
+});
+test("old HA measurement is explicitly marked and no live countdown shown",()=>{
+  const m=model({internal:"a",target:"b",remaining:"c"},{a:{...s("59","°C"),last_updated:"2026-12-10T07:50:00Z"},b:s("70","°C"),c:s("2026-12-10T08:10:00Z")},now);
+  assert.equal(m.old,true);assert.match(m.age.text,/Senest ændret i HA/);assert.equal(m.core,"59,0 °C");assert.equal(m.duration,"—");assert.equal(m.progress,0);
+});
+test("missing and invalid timestamps are not invented",()=>{
+  assert.equal(measurementAge({},now).known,false);
+  assert.equal(measurementAge({last_updated:"bad"},now).old,false);
+});
+test("offline sensor timestamp does not imply available temperature",()=>{
+  const m=model({internal:"a"},{a:{state:"unavailable",last_updated:"2026-12-10T07:59:00Z"}},now);
+  assert.equal(m.online,false);assert.equal(m.old,false);assert.equal(m.core,"—");
 });
