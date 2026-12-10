@@ -1,4 +1,4 @@
-const VERSION = "0.1.6";
+const VERSION = "0.1.7";
 const FIELDS = [
   ["internal", "Kernetemperatur"], ["ambient", "Omgivelsestemperatur"],
   ["target", "Måltemperatur"], ["cooking", "Tilberedning"],
@@ -102,6 +102,10 @@ function measurementAge(state, now=Date.now()) {
   const stamp=new Intl.DateTimeFormat("da-DK",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit"}).format(time);
   return {text:label+": "+stamp+" ("+age+" siden)",known:true};
 }
+function apiSummary(api) {
+  const apiTime = Date.parse(api?.last_api_response);
+  return "Seneste API-svar: "+(Number.isFinite(apiTime)?new Intl.DateTimeFormat("da-DK",{hour:"2-digit",minute:"2-digit",second:"2-digit"}).format(apiTime):"—")+" · HTTP "+(api?.http_status??"—");
+}
 function model(config, states, now=Date.now()) {
   const get = k => states[config[k]];
   const core = get("internal"), target = get("target"), ambient = get("ambient");
@@ -199,8 +203,7 @@ class MeaterDashboardCard extends HTMLElement {
     set("cook",m.cooking);set("core",m.core);set("target",m.target);set("ambient",m.ambient);set("duration",m.duration);
     set("state","Status: "+m.status);set("finish","Forventet færdig: "+m.finish);
     set("updated",m.age.text);
-    const apiTime = Date.parse(m.api?.last_api_response);
-    set("api",m.enhanced ? "Seneste API-svar: "+(Number.isFinite(apiTime)?new Intl.DateTimeFormat("da-DK",{hour:"2-digit",minute:"2-digit",second:"2-digit"}).format(apiTime):"—")+" · HTTP "+(m.api?.http_status??"—")+" · #"+(m.api?.request_count??"—") : "");
+    set("api",m.enhanced ? apiSummary(m.api) : "");
     if(m.enhanced) set("availability-note","Cloud kan være forsinket med at registrere en offline probe. Gamle målinger skjules. ONLINE betyder aktuelle Cloud-data, ikke en direkte Bluetooth-forbindelse.");
     else set("availability-note","Home Assistant kan være forsinket med at registrere en offline probe. DATA TILGÆNGELIGE betyder, at Home Assistant har data, ikke nødvendigvis at proben stadig er online. Sidst kendte temperaturer kan vises, indtil afbrydelsen registreres.");
     el("fill").style.width=m.progress+"%";el("progress").setAttribute("aria-valuenow",String(Math.round(m.progress)));
@@ -273,4 +276,4 @@ if(!customElements.get("meater-dashboard-card-editor"))customElements.define("me
 window.customCards=window.customCards||[];
 if(!window.customCards.some(c=>c.type==="meater-dashboard-card"))window.customCards.push({type:"meater-dashboard-card",name:"MEATER Dashboard Card",description:"Live temperaturer fra Home Assistants MEATER-integration",preview:true});
 console.info("MEATER Dashboard Card "+VERSION);
-export {celsius,temp,remaining,model,status,discoverProbes,resolveConfig,registryFor,measurementAge};
+export {celsius,temp,remaining,model,status,discoverProbes,resolveConfig,registryFor,measurementAge,apiSummary};
