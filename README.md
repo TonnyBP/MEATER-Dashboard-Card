@@ -1,4 +1,4 @@
-# MEATER Dashboard Card v0.1.1 – offentlig beta
+# MEATER Dashboard Card v0.1.2 – offentlig beta
 
 Uofficielt, selvstændigt Lovelace-dashboardkort til Home Assistant, inspireret af MEATER Desktop Widget. Kortet henter ikke selv data fra MEATER Cloud; det viser sensorer fra Home Assistants officielle MEATER-integration. Ingen ekstra konto, API-token eller baggrundsproces.
 
@@ -12,11 +12,11 @@ I HACS: vælg menuen med tre prikker → Custom repositories, indsæt repository
 
 Repository: https://github.com/TonnyBP/MEATER-Dashboard-Card
 
-HACS-installation og opdatering er endnu ikke praktisk verificeret i denne beta.
+Installation fra det offentlige repository og automatisk registrering af ressourcen er verificeret i Home Assistant. Opdatering til næste version afventer praktisk test.
 
 ### Opdateringer gennem HACS (anbefalet)
 
-HACS håndterer download og registrering af dashboardressourcen. Brug HACS' `/hacsfiles/`-adresse, ikke `/local/community/`: HACS instruerer browseren i at hente filen på ny ved hver indlæsning. Efter opdatering genindlæses betjeningspanelet, når HACS beder om det. En genstart af Home Assistant er ikke nødvendig og rydder ikke nødvendigvis browserens cache. Se [HACS' dokumentation om dashboardressourcer](https://www.hacs.dev/docs/use/repositories/type/dashboard/).
+HACS håndterer download og registrering af dashboardressourcen. Behold den ressource-URL, som Marketplace/HACS opretter automatisk. I den testede version af Home Assistant bruges `/local/community/` med et versions-ID, der skal ændres ved opdatering. Andre HACS-versioner kan bruge `/hacsfiles/`. Efter opdatering genindlæses betjeningspanelet, når HACS beder om det. En genstart af Home Assistant er ikke nødvendig og rydder ikke nødvendigvis browserens cache. Se [HACS' dokumentation om dashboardressourcer](https://www.hacs.dev/docs/use/repositories/type/dashboard/).
 
 Ved overgang fra manuel installation til HACS fjernes den gamle `/local/meater-dashboard-card.js`-ressource (og eventuelt versionsparameter), så kortet ikke indlæses to gange. Behold selve kortets konfiguration.
 
@@ -62,7 +62,7 @@ Læg aldrig adgangskoder eller tokens i www-mappen; filer herfra kan tilgås ude
 3. Gå til **Indstillinger → Betjeningspaneler (Dashboards)**.
 4. Klik på de tre prikker øverst til højre, og vælg **Ressourcer**.
 5. Klik på **Tilføj ressource**.
-6. Indtast URL: `/local/meater-dashboard-card.js?v=0.1.1` (brug altid den installerede versions nummer).
+6. Indtast URL: `/local/meater-dashboard-card.js?v=0.1.2` (brug altid den installerede versions nummer).
 7. Vælg ressourcetypen **JavaScript-modul (JavaScript module)**.
 8. Klik på **Opret/Gem**.
 9. Genindlæs browseren (på Windows kan du bruge Ctrl+F5).
@@ -91,7 +91,7 @@ Hvis kortet ikke vises i kortvælgeren, kan du vælge **Manuelt** og bruge YAML-
 
 Hvis Home Assistant viser "Custom element doesn't exist", kontrollér filplaceringen og ressource-URL'en i trin 3–4, og genindlæs browseren igen.
 
-Ved hver manuel opdatering skal du erstatte JavaScript-filen på samme placering, redigere den eksisterende ressource-URL til det nye versionsnummer (fx `/local/meater-dashboard-card.js?v=0.1.1`) og genindlæse browseren. Opret ikke dobbeltressourcer. Versionsparameteren forhindrer, at browseren genbruger den tidligere JavaScript-fil. Dette trin er nødvendigt ved manuel installation; kortet kan ikke selv opdatere sin ressource-URL, før den nye kode er indlæst.
+Ved hver manuel opdatering skal du erstatte JavaScript-filen på samme placering, redigere den eksisterende ressource-URL til det nye versionsnummer (fx `/local/meater-dashboard-card.js?v=0.1.2`) og genindlæse browseren. Opret ikke dobbeltressourcer. Versionsparameteren forhindrer, at browseren genbruger den tidligere JavaScript-fil. Dette trin er nødvendigt ved manuel installation; kortet kan ikke selv opdatere sin ressource-URL, før den nye kode er indlæst.
 
 ## Konfiguration
 
@@ -123,11 +123,15 @@ Time remaining skal være integrationens timestamp-sensor for forventet sluttid,
 
 Kortet viser om HA har tilgængelige temperaturdata, ikke om selve probens Cloud-data med sikkerhed er friske. Home Assistant bestemmer sensoropdateringerne. Behold MEATER-appens egne alarmer. 
 
+## Seneste sensoropdatering
+
+Fra v0.1.2 viser kortet tidsstempel og alder for kernetemperaturens HA-tilstand. Hvis `last_reported` er tilgængelig, vises seneste rapportering; ellers vises `last_updated`, som kan være ældre ved uændrede værdier. Det er ikke et MEATER Cloud-tidsstempel. Efter fem minutter uden synlig nyere rapportering/ændring markeres værdierne som muligvis gamle, og nedtællingen og fremdriftslinjen undertrykkes. Kontrollér MEATER-appen ved tvivl. Versionsnummeret vises på kortet.
+
 ## Teststatus – offentlig beta
 
 - Godkendt i en rigtig Home Assistant-installation med én fysisk probe: manuel installation, automatisk sensorregistrering, live-data under tilberedning, offline-visning og automatisk genforbindelse.
-- 11 automatiske tests bestået, herunder adskillelse af flere prober i simulerede registre.
-- Afventer praktisk test: flere samtidige fysiske prober samt installation og opdatering via HACS.
+- 15 automatiske tests bestået, herunder adskillelse af flere prober i simulerede registre.
+- Afventer praktisk test: flere samtidige fysiske prober, tidsstemplet i v0.1.2 og opdatering via Marketplace/HACS.
 
 ## Udvikling
 
