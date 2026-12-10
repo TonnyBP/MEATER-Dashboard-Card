@@ -56,38 +56,24 @@ test("registry fallback uses documented websocket endpoint",async()=>{
 });
 
 const now=Date.parse("2026-12-10T08:00:00Z");
-test("repeated report does not make old temperature current",()=>{
-  const state={...s("24.3","°C"),last_updated:"2026-12-10T07:00:00Z",last_reported:"2026-12-10T07:59:30Z"};
-  const m=model({internal:"a"},{a:state},now);
-  assert.equal(m.old,true);assert.equal(m.online,false);assert.match(m.age.text,/Seneste temperaturændring i HA/);assert.match(m.age.text,/1 t 0 min siden/);
+test("reported timestamp preferred without affecting availability",()=>{
+  const m=model({internal:"a"},{a:{...s("24.3","°C"),last_updated:"2026-12-10T07:00:00Z",last_reported:"2026-12-10T07:59:30Z"}},now);
+  assert.equal(m.online,true);assert.match(m.age.text,/Senest rapporteret til HA/);assert.match(m.age.text,/30 sek siden/);
 });
-test("old HA measurement is explicitly marked and no live countdown shown",()=>{
-  const m=model({internal:"a",target:"b",remaining:"c"},{a:{...s("59","°C"),last_updated:"2026-12-10T07:50:00Z"},b:s("70","°C"),c:s("2026-12-10T08:10:00Z")},now);
-  assert.equal(m.old,true);assert.match(m.age.text,/Seneste temperaturændring i HA/);assert.equal(m.core,"—");assert.equal(m.target,"—");assert.equal(m.online,false);assert.equal(m.duration,"—");assert.equal(m.progress,0);
+test("unchanged temperature does not imply offline",()=>{
+  const m=model({internal:"a",target:"b"},{a:{...s("59","°C"),last_updated:"2026-12-10T07:00:00Z"},b:s("70","°C")},now);
+  assert.equal(m.online,true);assert.equal(m.core,"59,0 °C");assert.equal(m.target,"70,0 °C");assert.match(m.age.text,/Senest ændret i HA/);
 });
-test("missing and invalid timestamps are not invented",()=>{
-  assert.equal(measurementAge({},now).known,false);
-  assert.equal(measurementAge({last_updated:"bad"},now).old,false);
+test("unknown timestamp does not alter original availability",()=>{
+  const m=model({internal:"a"},{a:{state:"23.5",attributes:{unit_of_measurement:"°C"}}},now);
+  assert.equal(m.age.known,false);assert.equal(m.online,true);
 });
-test("offline sensor timestamp does not imply available temperature",()=>{
-  const m=model({internal:"a"},{a:{state:"unavailable",last_updated:"2026-12-10T07:59:00Z"}},now);
-  assert.equal(m.online,false);assert.equal(m.old,false);assert.equal(m.core,"—");
-});
-
-test("recent ambient change keeps stable core visible",()=>{
-  const m=model({internal:"a",ambient:"b"},{a:{...s("24","°C"),last_updated:"2026-12-10T07:40:00Z"},b:{...s("25","°C"),last_changed:"2026-12-10T07:59:30Z"}},now);
-  assert.equal(m.online,true);assert.equal(m.core,"24,0 °C");
-});
-test("stale temperatures hide all cooking fields and recover on change",()=>{
+test("offline sensor hides every value and reconnect restores them",()=>{
   const config={internal:"a",ambient:"b",target:"c",cooking:"d",cook_state:"e",remaining:"f"};
-  const states={a:{...s("23.5","°C"),last_changed:"2026-12-10T07:50:00Z"},b:{...s("23.5","°C"),last_changed:"2026-12-10T07:50:00Z"},c:s("70","°C"),d:s("Pork"),e:s("started"),f:s("2026-12-10T08:30:00Z")};
+  const states={a:{state:"unavailable",last_updated:"2026-12-10T07:59:00Z"},b:s("23.5","°C"),c:s("70","°C"),d:s("Pork"),e:s("started"),f:s("2026-12-10T08:30:00Z")};
   const m=model(config,states,now);
   for(const key of ["core","ambient","target","duration","finish"])assert.equal(m[key],"—");
-  assert.equal(m.cooking,"Ingen aktiv tilberedning");assert.equal(m.progress,0);
-  states.a.last_changed="2026-12-10T07:59:30Z";
+  assert.equal(m.cooking,"Ingen aktiv tilberedning");assert.equal(m.progress,0);assert.equal(m.online,false);
+  states.a={...s("24","°C"),last_updated:"2026-12-10T07:59:30Z"};
   assert.equal(model(config,states,now).online,true);
-});
-test("unknown temperature age cannot show old readings",()=>{
-  const m=model({internal:"a"},{a:{state:"23.5",attributes:{unit_of_measurement:"°C"}}},now);
-  assert.equal(m.online,false);assert.equal(m.core,"—");
 });
