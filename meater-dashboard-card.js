@@ -1,4 +1,4 @@
-const VERSION = "0.1.7";
+const VERSION = "0.1.8";
 const FIELDS = [
   ["internal", "Kernetemperatur"], ["ambient", "Omgivelsestemperatur"],
   ["target", "Måltemperatur"], ["cooking", "Tilberedning"],
@@ -102,6 +102,10 @@ function measurementAge(state, now=Date.now()) {
   const stamp=new Intl.DateTimeFormat("da-DK",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit"}).format(time);
   return {text:label+": "+stamp+" ("+age+" siden)",known:true};
 }
+function formatProbeAge(milliseconds) {
+  const seconds = Math.max(0, Math.floor(milliseconds / 1000));
+  return seconds < 60 ? seconds+" sek" : Math.floor(seconds/60)+" min "+seconds%60+" sek";
+}
 function apiSummary(api) {
   const apiTime = Date.parse(api?.last_api_response);
   return "Seneste API-svar: "+(Number.isFinite(apiTime)?new Intl.DateTimeFormat("da-DK",{hour:"2-digit",minute:"2-digit",second:"2-digit"}).format(apiTime):"—")+" · HTTP "+(api?.http_status??"—");
@@ -118,7 +122,7 @@ function model(config, states, now=Date.now()) {
   const valid = celsius(core) !== null && (!enhanced || (connection==="online" && sourceFresh));
   const n = celsius(core), t = celsius(target);
   const age = enhanced ? {text:Number.isFinite(sourceTime) ?
-    "Probe opdateret i Cloud: "+new Intl.DateTimeFormat("da-DK",{hour:"2-digit",minute:"2-digit",second:"2-digit"}).format(sourceTime)+" ("+Math.max(0,Math.floor((now-sourceTime)/1000))+" sek siden)" :
+    "Probe opdateret i Cloud: "+new Intl.DateTimeFormat("da-DK",{hour:"2-digit",minute:"2-digit",second:"2-digit"}).format(sourceTime)+" ("+formatProbeAge(now-sourceTime)+" siden)" :
     "Probe opdateret i Cloud: —",known:Number.isFinite(sourceTime)} : measurementAge(core,now);
   const online = valid;
   const duration = online ? remaining(get("remaining"), now) : {duration:"—",finish:"—"};
