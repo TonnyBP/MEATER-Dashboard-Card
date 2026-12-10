@@ -1,4 +1,4 @@
-# MEATER Dashboard Card v0.1.1
+# MEATER Dashboard Card v0.1.1 – offentlig beta
 
 Uofficielt, selvstændigt Lovelace-dashboardkort til Home Assistant, inspireret af MEATER Desktop Widget. Kortet henter ikke selv data fra MEATER Cloud; det viser sensorer fra Home Assistants officielle MEATER-integration. Ingen ekstra konto, API-token eller baggrundsproces.
 
@@ -10,9 +10,11 @@ Tilføj **Meater** under Indstillinger → Enheder og tjenester → Tilføj inte
 
 I HACS: vælg menuen med tre prikker → Custom repositories, indsæt repositoryets GitHub-adresse, og vælg Dashboard. Download kortet, genindlæs browseren, og tilføj **MEATER Dashboard Card** på dit dashboard.
 
-HACS kræver et offentligt repository. Ved privat repository benyttes manuel installation nedenfor.
+Repository: https://github.com/TonnyBP/MEATER-Dashboard-Card
 
-### Opdateringer gennem HACS (anbefalet ved offentlig udgivelse)
+HACS-installation og opdatering er endnu ikke praktisk verificeret i denne beta.
+
+### Opdateringer gennem HACS (anbefalet)
 
 HACS håndterer download og registrering af dashboardressourcen. Brug HACS' `/hacsfiles/`-adresse, ikke `/local/community/`: HACS instruerer browseren i at hente filen på ny ved hver indlæsning. Efter opdatering genindlæses betjeningspanelet, når HACS beder om det. En genstart af Home Assistant er ikke nødvendig og rydder ikke nødvendigvis browserens cache. Se [HACS' dokumentation om dashboardressourcer](https://www.hacs.dev/docs/use/repositories/type/dashboard/).
 
@@ -20,7 +22,7 @@ Ved overgang fra manuel installation til HACS fjernes den gamle `/local/meater-d
 
 ## Manuel installation (også uden HACS)
 
-Følg trinene i rækkefølge. Det er ikke nødvendigt at gøre repositoryet offentligt eller installere kortet gennem HACS.
+Følg trinene i rækkefølge. HACS er ikke nødvendigt ved manuel installation.
 
 ### 1. Kontrollér MEATER-integrationen
 
@@ -35,7 +37,7 @@ Følg trinene i rækkefølge. Det er ikke nødvendigt at gøre repositoryet offe
 2. Vælg **Download raw file** (downloadikonet).
 3. Kontrollér, at filen hedder præcis `meater-dashboard-card.js`, ikke `meater-dashboard-card.js.txt`.
 
-**Bemærk under test:** Så længe repositoryet er privat, skal du være logget ind med adgang til det. Når repositoryet bliver offentligt, kan filen downloades uden en GitHub-konto.
+Filen kan downloades uden en GitHub-konto.
 
 ### 3. Kopiér filen til Home Assistant
 
@@ -119,7 +121,13 @@ show_help: true
 
 Time remaining skal være integrationens timestamp-sensor for forventet sluttid, ikke et antal minutter. Temperaturer vises i Celsius (Fahrenheit konverteres). Ét kort pr. probe; tilføj flere kort for flere samtidige prober.
 
-Kortet viser om HA har tilgængelige temperaturdata, ikke om selve probens Cloud-data med sikkerhed er friske. Home Assistant bestemmer sensoropdateringerne. Behold MEATER-appens egne alarmer. v0.1.0 er installeret og har vist kernetemperatur i en rigtig HA-installation. Automatisk registrering i v0.1.1 er testet med simulerede registre; ny praktisk test afventer.
+Kortet viser om HA har tilgængelige temperaturdata, ikke om selve probens Cloud-data med sikkerhed er friske. Home Assistant bestemmer sensoropdateringerne. Behold MEATER-appens egne alarmer. 
+
+## Teststatus – offentlig beta
+
+- Godkendt i en rigtig Home Assistant-installation med én fysisk probe: manuel installation, automatisk sensorregistrering, live-data under tilberedning, offline-visning og automatisk genforbindelse.
+- 11 automatiske tests bestået, herunder adskillelse af flere prober i simulerede registre.
+- Afventer praktisk test: flere samtidige fysiske prober samt installation og opdatering via HACS.
 
 ## Udvikling
 
