@@ -4,7 +4,7 @@ globalThis.HTMLElement=class {};
 globalThis.customElements={get:()=>undefined,define:()=>{}};
 globalThis.window={};
 const {model,temp,remaining,status,discoverProbes,resolveConfig,registryFor,measurementAge}=await import("../meater-dashboard-card.js");
-const s=(state,unit)=>({state,attributes:{unit_of_measurement:unit}});
+const s=(state,unit)=>({state,attributes:{unit_of_measurement:unit},last_updated:new Date().toISOString()});
 test("temperature units",()=>{assert.equal(temp(s("32.3","°C")),"32,3 °C");assert.equal(temp(s("212","°F")),"100,0 °C");assert.equal(temp(s("unavailable","°C")),"—");assert.equal(temp(s("32","K")),"—");});
 test("remaining timestamp",()=>{assert.equal(remaining(s("2026-12-09T18:00:00Z"),Date.parse("2026-12-09T17:06:00Z")).duration,"54 min");assert.equal(remaining(s("unknown")).duration,"—");});
 test("fresh data and progress",()=>{const m=model({internal:"a",target:"b",ambient:"c"},{a:s("35","°C"),b:s("70","°C"),c:s("160","°C")});assert.equal(m.online,true);assert.equal(m.progress,50);assert.equal(m.ambient,"160,0 °C");});
@@ -56,14 +56,14 @@ test("registry fallback uses documented websocket endpoint",async()=>{
 });
 
 const now=Date.parse("2026-12-10T08:00:00Z");
-test("latest HA report takes precedence over unchanged value",()=>{
+test("repeated report does not make old temperature current",()=>{
   const state={...s("24.3","°C"),last_updated:"2026-12-10T07:00:00Z",last_reported:"2026-12-10T07:59:30Z"};
   const m=model({internal:"a"},{a:state},now);
-  assert.equal(m.old,false);assert.match(m.age.text,/Senest rapporteret til HA/);assert.match(m.age.text,/30 sek siden/);
+  assert.equal(m.old,true);assert.equal(m.online,false);assert.match(m.age.text,/Seneste temperaturændring i HA/);assert.match(m.age.text,/1 t 0 min siden/);
 });
 test("old HA measurement is explicitly marked and no live countdown shown",()=>{
   const m=model({internal:"a",target:"b",remaining:"c"},{a:{...s("59","°C"),last_updated:"2026-12-10T07:50:00Z"},b:s("70","°C"),c:s("2026-12-10T08:10:00Z")},now);
-  assert.equal(m.old,true);assert.match(m.age.text,/Senest ændret i HA/);assert.equal(m.core,"59,0 °C");assert.equal(m.duration,"—");assert.equal(m.progress,0);
+  assert.equal(m.old,true);assert.match(m.age.text,/Seneste temperaturændring i HA/);assert.equal(m.core,"—");assert.equal(m.target,"—");assert.equal(m.online,false);assert.equal(m.duration,"—");assert.equal(m.progress,0);
 });
 test("missing and invalid timestamps are not invented",()=>{
   assert.equal(measurementAge({},now).known,false);
@@ -72,4 +72,22 @@ test("missing and invalid timestamps are not invented",()=>{
 test("offline sensor timestamp does not imply available temperature",()=>{
   const m=model({internal:"a"},{a:{state:"unavailable",last_updated:"2026-12-10T07:59:00Z"}},now);
   assert.equal(m.online,false);assert.equal(m.old,false);assert.equal(m.core,"—");
+});
+
+test("recent ambient change keeps stable core visible",()=>{
+  const m=model({internal:"a",ambient:"b"},{a:{...s("24","°C"),last_updated:"2026-12-10T07:40:00Z"},b:{...s("25","°C"),last_changed:"2026-12-10T07:59:30Z"}},now);
+  assert.equal(m.online,true);assert.equal(m.core,"24,0 °C");
+});
+test("stale temperatures hide all cooking fields and recover on change",()=>{
+  const config={internal:"a",ambient:"b",target:"c",cooking:"d",cook_state:"e",remaining:"f"};
+  const states={a:{...s("23.5","°C"),last_changed:"2026-12-10T07:50:00Z"},b:{...s("23.5","°C"),last_changed:"2026-12-10T07:50:00Z"},c:s("70","°C"),d:s("Pork"),e:s("started"),f:s("2026-12-10T08:30:00Z")};
+  const m=model(config,states,now);
+  for(const key of ["core","ambient","target","duration","finish"])assert.equal(m[key],"—");
+  assert.equal(m.cooking,"Ingen aktiv tilberedning");assert.equal(m.progress,0);
+  states.a.last_changed="2026-12-10T07:59:30Z";
+  assert.equal(model(config,states,now).online,true);
+});
+test("unknown temperature age cannot show old readings",()=>{
+  const m=model({internal:"a"},{a:{state:"23.5",attributes:{unit_of_measurement:"°C"}}},now);
+  assert.equal(m.online,false);assert.equal(m.core,"—");
 });
