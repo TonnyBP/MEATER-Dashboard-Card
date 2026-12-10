@@ -1,4 +1,4 @@
-const VERSION = "0.1.5";
+const VERSION = "0.1.6";
 const FIELDS = [
   ["internal", "Kernetemperatur"], ["ambient", "Omgivelsestemperatur"],
   ["target", "Måltemperatur"], ["cooking", "Tilberedning"],
@@ -7,6 +7,8 @@ const FIELDS = [
 // Use integration-owned translation keys, never entity names or temperature guesses.
 const SENSOR_KEYS = {internal:"internal",ambient:"ambient",target:"cook_target_temp",
   cooking:"cook_name",cook_state:"cook_state",remaining:"cook_time_remaining"};
+const ENHANCED_KEYS = {...SENSOR_KEYS,remaining:"cook_finish",connection:"connection_state",cloud_updated:"cloud_updated_at"};
+const supported = p => p === "meater" || p === "meater_enhanced";
 function discoverProbes(registry, devices={}) {
   const groups = new Map();
   for (const entry of Object.values(registry || {})) {
@@ -14,32 +16,36 @@ function discoverProbes(registry, devices={}) {
     const platform = entry.platform ?? entry.pl;
     const device = entry.device_id ?? entry.di;
     const key = entry.translation_key ?? entry.tk;
-    if (platform !== "meater" || !device || !id?.startsWith("sensor.") || entry.disabled_by) continue;
-    const field = Object.keys(SENSOR_KEYS).find(k => SENSOR_KEYS[k] === key);
+    if (!supported(platform) || !device || !id?.startsWith("sensor.") || entry.disabled_by) continue;
+    const keys = platform === "meater_enhanced" ? ENHANCED_KEYS : SENSOR_KEYS;
+    const field = Object.keys(keys).find(k => keys[k] === key);
     if (!field) continue;
-    if (!groups.has(device)) groups.set(device, {id:device,fields:{},ambiguous:new Set()});
+    if (!groups.has(device)) groups.set(device, {id:device,platform,fields:{},ambiguous:new Set()});
     const group = groups.get(device);
     if (group.fields[field] && group.fields[field] !== id) group.ambiguous.add(field);
     group.fields[field] = id;
   }
-  return [...groups.values()].map(({id,fields,ambiguous}) => {
+  return [...groups.values()].map(({id,platform,fields,ambiguous}) => {
     for (const field of ambiguous) delete fields[field];
     const d = devices[id];
-    return {id,fields,name:d?.name_by_user || d?.name || fields.internal || "MEATER "+id.slice(0,8)};
+    return {id,platform,fields,name:d?.name_by_user || d?.name || fields.internal || "MEATER "+id.slice(0,8)};
   }).filter(p=>p.fields.internal).sort((a,b)=>a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
 }
 function resolveConfig(config, probes) {
   // Existing manually configured cards are kept intact.
   if (config.manual || (!config.probe && config.internal)) return config;
-  const probe = config.probe ? probes.find(p=>p.id===config.probe) : probes.length===1 ? probes[0] : undefined;
-  return probe ? {...probe.fields} : null;
+  const enhanced = probes.filter(p=>p.platform==="meater_enhanced");
+  const candidates = enhanced.length ? enhanced : probes;
+  const probe = config.probe ? probes.find(p=>p.id===config.probe) : candidates.length===1 ? candidates[0] : undefined;
+  return probe ? {...probe.fields,...(probe.platform==="meater_enhanced"?{enhanced:true}:{})} : null;
 }
 function registryFor(host,hass) {
   const live = hass.entities;
   // The frontend normally exposes expanded registry entries. The documented
   // compact websocket endpoint is a fallback for other frontend versions.
   const entries = Object.values(live || {});
-  if (entries.some(e=>(e.platform??e.pl)==="meater" && (e.translation_key??e.tk))) return live;
+  const relevant = entries.filter(e=>supported(e.platform??e.pl));
+  if (relevant.length && relevant.every(e=>e.translation_key??e.tk)) return live;
   if (host._registryConnection !== hass.connection) {
     host._registryConnection = hass.connection;
     host._registry = undefined;
@@ -54,7 +60,7 @@ function registryFor(host,hass) {
       host._render();
     }).catch(()=>{});
   }
-  return host._registry || live || {};
+  return host._registry ? [...Object.values(host._registry),...Object.values(live||{}).filter(e=>e.translation_key??e.tk)] : live || {};
 }
 const unavailable = s => !s || ["unknown", "unavailable", ""].includes(s.state);
 function celsius(s) {
@@ -99,15 +105,24 @@ function measurementAge(state, now=Date.now()) {
 function model(config, states, now=Date.now()) {
   const get = k => states[config[k]];
   const core = get("internal"), target = get("target"), ambient = get("ambient");
-  const valid = celsius(core) !== null;
+  const enhanced = Boolean(config.enhanced || config.connection);
+  const connectivity = get("connection");
+  const connection = enhanced && !unavailable(connectivity) ? connectivity.state : "unknown";
+  const updated = get("cloud_updated");
+  const sourceTime = Date.parse(updated?.state);
+  const sourceFresh = Number.isFinite(sourceTime) && Math.abs(now-sourceTime)<=120000;
+  const valid = celsius(core) !== null && (!enhanced || (connection==="online" && sourceFresh));
   const n = celsius(core), t = celsius(target);
-  const age = measurementAge(core,now);
+  const age = enhanced ? {text:Number.isFinite(sourceTime) ?
+    "Probe opdateret i Cloud: "+new Intl.DateTimeFormat("da-DK",{hour:"2-digit",minute:"2-digit",second:"2-digit"}).format(sourceTime)+" ("+Math.max(0,Math.floor((now-sourceTime)/1000))+" sek siden)" :
+    "Probe opdateret i Cloud: —",known:Number.isFinite(sourceTime)} : measurementAge(core,now);
   const online = valid;
   const duration = online ? remaining(get("remaining"), now) : {duration:"—",finish:"—"};
   return {
-    online, age, core:online?temp(core):"—", target:online?temp(target):"—", ambient:online?temp(ambient):"—",
+    online, age, enhanced, badge: enhanced ? (online?"ONLINE":connection==="offline"?"OFFLINE":connection==="stale"||(connection==="online"&&!sourceFresh)?"FORÆLDEDE DATA":"INGEN DATA") : (online?"DATA TILGÆNGELIGE":"INGEN DATA"),
+    api: enhanced ? connectivity?.attributes : null, core:online?temp(core):"—", target:online?temp(target):"—", ambient:online?temp(ambient):"—",
     cooking:online&&!unavailable(get("cooking"))?get("cooking").state:"Ingen aktiv tilberedning",
-    status:online?status(get("cook_state")):"Ingen probedata fra Home Assistant",
+    status:online?status(get("cook_state")):enhanced?(connection==="offline"?"Proben returneres ikke af Cloud":connection==="stale"||(connection==="online"&&!sourceFresh)?"Forældede probedata":"Ingen aktuelle probedata"):"Ingen probedata fra Home Assistant",
     progress:online&&t!==null&&t>0?Math.max(0,Math.min(100,n/t*100)):0,
     ...duration
   };
@@ -147,7 +162,7 @@ class MeaterDashboardCard extends HTMLElement {
           <div><div class="label">Omgivelser ved proben</div><div class="value ambient" id="ambient">—</div></div>
           <div><div class="label">Tid tilbage</div><div class="value" id="duration">—</div></div>
         </div>
-        <div class="details"><div id="state"></div><div class="muted" id="finish"></div><div class="muted" id="updated"></div></div>
+        <div class="details"><div id="state"></div><div class="muted" id="finish"></div><div class="muted" id="updated"></div><div class="muted" id="api"></div></div>
         <div class="help" id="availability-note">Home Assistant kan være forsinket med at registrere en offline probe. DATA TILGÆNGELIGE betyder, at Home Assistant har data, ikke nødvendigvis at proben stadig er online. Sidst kendte temperaturer kan vises, indtil afbrydelsen registreres.</div>
         <div class="help" id="help">Bluetooth-modeller: Hold MEATER-appen aktiv i Bluetooth-rækkevidde og logget ind på Cloud. Wi-Fi-modeller skal selv være forbundet til Cloud. Visningen supplerer MEATER-appens alarmer.</div>
         <div class="version">v${VERSION}</div>
@@ -164,8 +179,7 @@ class MeaterDashboardCard extends HTMLElement {
   getCardSize() { return 5; }
   static getConfigElement() { return document.createElement("meater-dashboard-card-editor"); }
   static getStubConfig(hass) {
-    const probes = discoverProbes(hass?.entities,hass?.devices);
-    return probes.length===1 ? {probe:probes[0].id} : {title:"MEATER LIVE"};
+    return {title:"MEATER LIVE"};
   }
   _render() {
     if (!this._hass || !this._config) return;
@@ -180,11 +194,15 @@ class MeaterDashboardCard extends HTMLElement {
     const el = id => this.shadowRoot.getElementById(id);
     const set = (id,val) => el(id).textContent=val;
     set("title",this._config.title || "MEATER LIVE");
-    set("badge",m.online?"DATA TILGÆNGELIGE":"INGEN DATA");
+    set("badge",m.badge);
     el("badge").className="badge "+(m.online?"online":"offline");
     set("cook",m.cooking);set("core",m.core);set("target",m.target);set("ambient",m.ambient);set("duration",m.duration);
     set("state","Status: "+m.status);set("finish","Forventet færdig: "+m.finish);
     set("updated",m.age.text);
+    const apiTime = Date.parse(m.api?.last_api_response);
+    set("api",m.enhanced ? "Seneste API-svar: "+(Number.isFinite(apiTime)?new Intl.DateTimeFormat("da-DK",{hour:"2-digit",minute:"2-digit",second:"2-digit"}).format(apiTime):"—")+" · HTTP "+(m.api?.http_status??"—")+" · #"+(m.api?.request_count??"—") : "");
+    if(m.enhanced) set("availability-note","Cloud kan være forsinket med at registrere en offline probe. Gamle målinger skjules. ONLINE betyder aktuelle Cloud-data, ikke en direkte Bluetooth-forbindelse.");
+    else set("availability-note","Home Assistant kan være forsinket med at registrere en offline probe. DATA TILGÆNGELIGE betyder, at Home Assistant har data, ikke nødvendigvis at proben stadig er online. Sidst kendte temperaturer kan vises, indtil afbrydelsen registreres.");
     el("fill").style.width=m.progress+"%";el("progress").setAttribute("aria-valuenow",String(Math.round(m.progress)));
     el("help").hidden=this._config.show_help===false && m.online;
   }
@@ -213,7 +231,7 @@ class MeaterCardEditor extends HTMLElement {
         this._pickers[key]=picker;this._manual.append(picker);
       }
     }
-    const options=[["","Automatisk registrering (én probe)"],...probes.map(p=>[p.id,p.name]),["__manual","Manuel konfiguration (avanceret)"]];
+    const options=[["","Automatisk registrering (én probe)"],...probes.map(p=>[p.id,p.name+(p.platform==="meater_enhanced"?" (Enhanced)":"")]),["__manual","Manuel konfiguration (avanceret)"]];
     if(this._config.probe && !probes.some(p=>p.id===this._config.probe)) options.splice(-1,0,[this._config.probe,"Valgt probe (ikke fundet)"]);
     const signature=JSON.stringify(options);
     if(this._optionsSignature!==signature){
