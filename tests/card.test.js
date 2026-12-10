@@ -104,3 +104,16 @@ test("API summary retains time and HTTP status but hides diagnostic request coun
   assert.equal(text.includes("#32"),false);
   assert.equal(apiSummary({http_status:500}),"Seneste API-svar: — · HTTP 500");
 });
+
+test("Cloud probe age uses minutes and seconds, independently of connection status",()=>{
+  const config={enhanced:true,internal:"a",connection:"c",cloud_updated:"d"};
+  const states={a:s("24.3","°C"),c:{state:"stale"},d:s("2026-12-10T08:00:00Z")};
+  for(const [age,expected] of [[13,"13 sek"],[60,"1 min 0 sek"],[159,"2 min 39 sek"],[1738,"28 min 58 sek"],[3601,"60 min 1 sek"]]){
+    const m=model(config,states,now+age*1000);
+    assert.ok(m.age.text.endsWith("("+expected+" siden)"));
+    assert.equal(m.online,false);
+    assert.equal(m.core,"—");
+  }
+  states.d.state="unknown";
+  assert.equal(model(config,states,now).age.text,"Probe opdateret i Cloud: —");
+});
