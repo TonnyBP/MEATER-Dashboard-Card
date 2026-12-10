@@ -1,4 +1,4 @@
-# MEATER Dashboard Card v0.1.4 – offentlig beta
+# MEATER Dashboard Card v0.1.5 – offentlig beta
 
 Uofficielt, selvstændigt Lovelace-dashboardkort til Home Assistant, inspireret af MEATER Desktop Widget. Kortet henter ikke selv data fra MEATER Cloud; det viser sensorer fra Home Assistants officielle MEATER-integration. Ingen ekstra konto, API-token eller baggrundsproces.
 
@@ -62,7 +62,7 @@ Læg aldrig adgangskoder eller tokens i www-mappen; filer herfra kan tilgås ude
 3. Gå til **Indstillinger → Betjeningspaneler (Dashboards)**.
 4. Klik på de tre prikker øverst til højre, og vælg **Ressourcer**.
 5. Klik på **Tilføj ressource**.
-6. Indtast URL: `/local/meater-dashboard-card.js?v=0.1.4` (brug altid den installerede versions nummer).
+6. Indtast URL: `/local/meater-dashboard-card.js?v=0.1.5` (brug altid den installerede versions nummer).
 7. Vælg ressourcetypen **JavaScript-modul (JavaScript module)**.
 8. Klik på **Opret/Gem**.
 9. Genindlæs browseren (på Windows kan du bruge Ctrl+F5).
@@ -91,7 +91,7 @@ Hvis kortet ikke vises i kortvælgeren, kan du vælge **Manuelt** og bruge YAML-
 
 Hvis Home Assistant viser "Custom element doesn't exist", kontrollér filplaceringen og ressource-URL'en i trin 3–4, og genindlæs browseren igen.
 
-Ved hver manuel opdatering skal du erstatte JavaScript-filen på samme placering, redigere den eksisterende ressource-URL til det nye versionsnummer (fx `/local/meater-dashboard-card.js?v=0.1.4`) og genindlæse browseren. Opret ikke dobbeltressourcer. Versionsparameteren forhindrer, at browseren genbruger den tidligere JavaScript-fil. Dette trin er nødvendigt ved manuel installation; kortet kan ikke selv opdatere sin ressource-URL, før den nye kode er indlæst.
+Ved hver manuel opdatering skal du erstatte JavaScript-filen på samme placering, redigere den eksisterende ressource-URL til det nye versionsnummer (fx `/local/meater-dashboard-card.js?v=0.1.5`) og genindlæse browseren. Opret ikke dobbeltressourcer. Versionsparameteren forhindrer, at browseren genbruger den tidligere JavaScript-fil. Dette trin er nødvendigt ved manuel installation; kortet kan ikke selv opdatere sin ressource-URL, før den nye kode er indlæst.
 
 ## Konfiguration
 
@@ -125,13 +125,13 @@ Kortet viser om HA har tilgængelige temperaturdata, ikke om selve probens Cloud
 
 ## Seneste sensoropdatering
 
-Fra v0.1.4 viser kortet tidspunkt og alder for kernetemperaturens HA-tilstand. `last_reported` bruges, hvis det er tilgængeligt, ellers `last_updated` eller `last_changed`. Tidsstemplet er kun informativt og er ikke et MEATER Cloud-tidsstempel. Den godkendte tilgængelighedslogik fra v0.1.1 er bevaret: alle værdier skjules, når kernetemperaturen bliver utilgængelig i Home Assistant. Uændrede temperaturer udløser ikke en kunstig offline-status. MEATER-integrationen kan være forsinket med at registrere en offline probe. Versionsnummeret vises på kortet.
+Fra v0.1.5 viser kortet tidspunkt og alder for kernetemperaturens HA-tilstand. `last_reported` bruges, hvis det er tilgængeligt, ellers `last_updated` eller `last_changed`. Tidsstemplet er kun informativt og er ikke et MEATER Cloud-tidsstempel. Den godkendte tilgængelighedslogik fra v0.1.1 er bevaret: alle værdier skjules, når kernetemperaturen bliver utilgængelig i Home Assistant. Uændrede temperaturer udløser ikke en kunstig offline-status. MEATER-integrationen kan være forsinket med at registrere en offline probe. Kortet viser derfor en fast forklaring: DATA TILGÆNGELIGE betyder, at Home Assistant har data, ikke nødvendigvis at proben stadig er online. Sidst kendte temperaturer kan vises, indtil afbrydelsen registreres. Versionsnummeret vises på kortet.
 
 ## Teststatus – offentlig beta
 
 - Godkendt i en rigtig Home Assistant-installation med én fysisk probe: manuel installation, automatisk sensorregistrering, live-data under tilberedning, offline-visning og automatisk genforbindelse.
 - 15 automatiske tests bestået, herunder adskillelse af flere prober i simulerede registre.
-- Afventer praktisk test: flere samtidige fysiske prober, tidsstemplet i v0.1.4 og opdatering via Marketplace/HACS.
+- Afventer praktisk test: flere samtidige fysiske prober, tidsstemplet i v0.1.5 og opdatering via Marketplace/HACS.
 
 ## Udvikling
 
