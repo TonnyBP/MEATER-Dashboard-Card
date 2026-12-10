@@ -124,3 +124,6 @@ Understøtter både MEATER og MEATER Enhanced. Automatisk valg foretrækker Enha
 
 ## v0.1.7
 Antal API-forespørgsler fjernet fra dashboardet. Tælleren bevares under diagnostik i MEATER Enhanced. Tidspunkt for seneste API-svar og HTTP-status vises fortsat.
+
+## v0.1.8
+Alderen på seneste Cloud-probeopdatering vises i minutter og sekunder. Forbindelses- og API-logikken er uændret.
