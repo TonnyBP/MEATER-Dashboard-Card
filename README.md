@@ -1,4 +1,4 @@
-# MEATER Dashboard Card v0.1.2 – offentlig beta
+# MEATER Dashboard Card v0.1.3 – offentlig beta
 
 Uofficielt, selvstændigt Lovelace-dashboardkort til Home Assistant, inspireret af MEATER Desktop Widget. Kortet henter ikke selv data fra MEATER Cloud; det viser sensorer fra Home Assistants officielle MEATER-integration. Ingen ekstra konto, API-token eller baggrundsproces.
 
@@ -62,7 +62,7 @@ Læg aldrig adgangskoder eller tokens i www-mappen; filer herfra kan tilgås ude
 3. Gå til **Indstillinger → Betjeningspaneler (Dashboards)**.
 4. Klik på de tre prikker øverst til højre, og vælg **Ressourcer**.
 5. Klik på **Tilføj ressource**.
-6. Indtast URL: `/local/meater-dashboard-card.js?v=0.1.2` (brug altid den installerede versions nummer).
+6. Indtast URL: `/local/meater-dashboard-card.js?v=0.1.3` (brug altid den installerede versions nummer).
 7. Vælg ressourcetypen **JavaScript-modul (JavaScript module)**.
 8. Klik på **Opret/Gem**.
 9. Genindlæs browseren (på Windows kan du bruge Ctrl+F5).
@@ -91,7 +91,7 @@ Hvis kortet ikke vises i kortvælgeren, kan du vælge **Manuelt** og bruge YAML-
 
 Hvis Home Assistant viser "Custom element doesn't exist", kontrollér filplaceringen og ressource-URL'en i trin 3–4, og genindlæs browseren igen.
 
-Ved hver manuel opdatering skal du erstatte JavaScript-filen på samme placering, redigere den eksisterende ressource-URL til det nye versionsnummer (fx `/local/meater-dashboard-card.js?v=0.1.2`) og genindlæse browseren. Opret ikke dobbeltressourcer. Versionsparameteren forhindrer, at browseren genbruger den tidligere JavaScript-fil. Dette trin er nødvendigt ved manuel installation; kortet kan ikke selv opdatere sin ressource-URL, før den nye kode er indlæst.
+Ved hver manuel opdatering skal du erstatte JavaScript-filen på samme placering, redigere den eksisterende ressource-URL til det nye versionsnummer (fx `/local/meater-dashboard-card.js?v=0.1.3`) og genindlæse browseren. Opret ikke dobbeltressourcer. Versionsparameteren forhindrer, at browseren genbruger den tidligere JavaScript-fil. Dette trin er nødvendigt ved manuel installation; kortet kan ikke selv opdatere sin ressource-URL, før den nye kode er indlæst.
 
 ## Konfiguration
 
@@ -125,13 +125,13 @@ Kortet viser om HA har tilgængelige temperaturdata, ikke om selve probens Cloud
 
 ## Seneste sensoropdatering
 
-Fra v0.1.2 viser kortet tidsstempel og alder for kernetemperaturens HA-tilstand. Hvis `last_reported` er tilgængelig, vises seneste rapportering; ellers vises `last_updated`, som kan være ældre ved uændrede værdier. Det er ikke et MEATER Cloud-tidsstempel. Efter fem minutter uden synlig nyere rapportering/ændring markeres værdierne som muligvis gamle, og nedtællingen og fremdriftslinjen undertrykkes. Kontrollér MEATER-appen ved tvivl. Versionsnummeret vises på kortet.
+Fra v0.1.3 viser kortet tidspunkt for seneste temperaturændring blandt kerne- og omgivelsessensorerne (`last_changed`, med `last_updated` som fallback). Hvis kernetemperaturen er utilgængelig, skjules alle værdier straks. Efter fem minutter uden temperaturændring, eller hvis dataalderen er ukendt, skjules værdierne også. Gentagne rapporteringer af uændrede værdier nulstiller ikke tidsgrænsen. Dette er en konservativ vurdering, ikke en sikker offline-detektion: en stabil, online probe kan også blive skjult. Home Assistant leverer ikke nødvendigvis det faktiske Cloud-tidsstempel. Kontrollér MEATER-appen ved tvivl. Versionsnummeret vises på kortet.
 
 ## Teststatus – offentlig beta
 
 - Godkendt i en rigtig Home Assistant-installation med én fysisk probe: manuel installation, automatisk sensorregistrering, live-data under tilberedning, offline-visning og automatisk genforbindelse.
-- 15 automatiske tests bestået, herunder adskillelse af flere prober i simulerede registre.
-- Afventer praktisk test: flere samtidige fysiske prober, tidsstemplet i v0.1.2 og opdatering via Marketplace/HACS.
+- 18 automatiske tests bestået, herunder adskillelse af flere prober i simulerede registre.
+- Afventer praktisk test: flere samtidige fysiske prober, tidsstemplet og skjuling af gamle værdier i v0.1.3 og opdatering via Marketplace/HACS.
 
 ## Udvikling
 
