@@ -1,4 +1,4 @@
-const VERSION = "0.1.3";
+const VERSION = "0.1.4";
 const FIELDS = [
   ["internal", "Kernetemperatur"], ["ambient", "Omgivelsestemperatur"],
   ["target", "Måltemperatur"], ["cooking", "Tilberedning"],
@@ -82,37 +82,32 @@ function status(s) {
   const key = String(s.state).toLowerCase().replace(/_/g," ");
   return ({"not started":"Ikke startet","configured":"Klar til start","started":"Tilberedning i gang","ready for resting":"Klar til hvile","resting":"Hviler","finished":"Færdig","slightly underdone":"Lidt undertilberedt","slightly overdone":"Lidt overtilberedt","overcook!":"Overtilberedt"})[key] || s.state;
 }
-// HA timestamps describe the state in HA, not the probe's Cloud timestamp.
-const OLD_AFTER_MS = 5 * 60 * 1000;
-function measurementAge(state, now=Date.now(), ambient) {
-  // A repeated HA report may contain a cached Cloud value. Use the most
-  // recent actual temperature change, including ambient changes.
-  const times=[state,ambient].filter(s=>celsius(s)!==null).map(s=>{
-    const changed=Date.parse(s.last_changed);
-    return Number.isFinite(changed)?changed:Date.parse(s.last_updated);
-  }).filter(t=>Number.isFinite(t) && t<=now+60000);
-  const time=times.length?Math.max(...times):NaN;
-  if(!Number.isFinite(time) || time>now+60000) return {text:"Seneste HA-opdatering: ukendt",old:false,known:false};
+// HA timestamps are informational only; availability comes from HA.
+function measurementAge(state, now=Date.now()) {
+  const reported=Date.parse(state?.last_reported);
+  const updated=Date.parse(state?.last_updated);
+  const changed=Date.parse(state?.last_changed);
+  const time=Number.isFinite(reported)?reported:Number.isFinite(updated)?updated:changed;
+  if(!Number.isFinite(time) || time>now+60000) return {text:"Seneste HA-opdatering: ukendt",known:false};
   const seconds=Math.max(0,Math.floor((now-time)/1000));
   const age=seconds<60?seconds+" sek":seconds<3600?Math.floor(seconds/60)+" min "+seconds%60+" sek":
     Math.floor(seconds/3600)+" t "+Math.floor(seconds%3600/60)+" min";
-  const label="Seneste temperaturændring i HA";
+  const label=Number.isFinite(reported)?"Senest rapporteret til HA":"Senest ændret i HA";
   const stamp=new Intl.DateTimeFormat("da-DK",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit"}).format(time);
-  return {text:label+": "+stamp+" ("+age+" siden)",old:now-time>=OLD_AFTER_MS,known:true};
+  return {text:label+": "+stamp+" ("+age+" siden)",known:true};
 }
 function model(config, states, now=Date.now()) {
   const get = k => states[config[k]];
   const core = get("internal"), target = get("target"), ambient = get("ambient");
   const valid = celsius(core) !== null;
   const n = celsius(core), t = celsius(target);
-  const age = measurementAge(core,now,ambient);
-  const old = valid && age.old;
-  const online = valid && age.known && !old;
+  const age = measurementAge(core,now);
+  const online = valid;
   const duration = online ? remaining(get("remaining"), now) : {duration:"—",finish:"—"};
   return {
-    online, old, age, core:online?temp(core):"—", target:online?temp(target):"—", ambient:online?temp(ambient):"—",
+    online, age, core:online?temp(core):"—", target:online?temp(target):"—", ambient:online?temp(ambient):"—",
     cooking:online&&!unavailable(get("cooking"))?get("cooking").state:"Ingen aktiv tilberedning",
-    status:online?status(get("cook_state")):old?"Ingen aktuelle målinger – proben kan være offline":valid?"Dataalder ukendt":"Ingen probedata fra Home Assistant",
+    status:online?status(get("cook_state")):"Ingen probedata fra Home Assistant",
     progress:online&&t!==null&&t>0?Math.max(0,Math.min(100,n/t*100)):0,
     ...duration
   };
@@ -127,7 +122,7 @@ class MeaterDashboardCard extends HTMLElement {
       ha-card{padding:18px;box-sizing:border-box;overflow:hidden}
       header{display:flex;align-items:center;gap:10px;justify-content:space-between;margin-bottom:12px}
       h2{font-size:21px;margin:0;font-weight:650} .badge{font-size:11px;font-weight:bold;border-radius:20px;padding:5px 9px;background:var(--secondary-background-color);color:var(--secondary-text-color)}
-      .badge.online{color:#137a59;background:#c9f3e5}.badge.offline,.badge.old{color:#985018;background:#ffe8ce}
+      .badge.online{color:#137a59;background:#c9f3e5}.badge.offline{color:#985018;background:#ffe8ce}
       .muted,.label{color:var(--secondary-text-color);font-size:12px}.label{letter-spacing:.03em;text-transform:uppercase}
       .cook{margin:12px 0;font-weight:600;font-size:17px}
       .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}
@@ -136,7 +131,7 @@ class MeaterDashboardCard extends HTMLElement {
       .core{color:var(--success-color,#219b75)}.ambient{color:var(--warning-color,#d78831)}
       .track{height:7px;background:var(--divider-color,#aaa);border-radius:12px;overflow:hidden}
       .fill{height:100%;width:0;background:var(--success-color,#219b75);transition:width .25s ease}
-      .details{margin-top:12px;line-height:1.5}.old-note{color:var(--warning-color,#d78831);font-size:12px;margin-top:8px}.version{text-align:right;font-size:10px;color:var(--secondary-text-color);margin-top:8px}.help{font-size:11px;color:var(--secondary-text-color);margin-top:12px;line-height:1.5}
+      .details{margin-top:12px;line-height:1.5}.version{text-align:right;font-size:10px;color:var(--secondary-text-color);margin-top:8px}.help{font-size:11px;color:var(--secondary-text-color);margin-top:12px;line-height:1.5}
       @media(max-width:300px){.pair{grid-template-columns:1fr}}
       @media(prefers-reduced-motion:reduce){.fill{transition:none}}
       </style>
@@ -152,7 +147,7 @@ class MeaterDashboardCard extends HTMLElement {
           <div><div class="label">Omgivelser ved proben</div><div class="value ambient" id="ambient">—</div></div>
           <div><div class="label">Tid tilbage</div><div class="value" id="duration">—</div></div>
         </div>
-        <div class="details"><div id="state"></div><div class="muted" id="finish"></div><div class="muted" id="updated"></div><div class="old-note" id="old-note" hidden></div></div>
+        <div class="details"><div id="state"></div><div class="muted" id="finish"></div><div class="muted" id="updated"></div></div>
         <div class="help" id="help">Bluetooth-modeller: Hold MEATER-appen aktiv i Bluetooth-rækkevidde og logget ind på Cloud. Wi-Fi-modeller skal selv være forbundet til Cloud. Visningen supplerer MEATER-appens alarmer.</div>
         <div class="version">v${VERSION}</div>
       </ha-card>`;
@@ -184,13 +179,11 @@ class MeaterDashboardCard extends HTMLElement {
     const el = id => this.shadowRoot.getElementById(id);
     const set = (id,val) => el(id).textContent=val;
     set("title",this._config.title || "MEATER LIVE");
-    set("badge",m.old?"INGEN AKTUELLE DATA":m.online?"DATA TILGÆNGELIGE":"INGEN DATA");
-    el("badge").className="badge "+(m.old?"old":m.online?"online":"offline");
+    set("badge",m.online?"DATA TILGÆNGELIGE":"INGEN DATA");
+    el("badge").className="badge "+(m.online?"online":"offline");
     set("cook",m.cooking);set("core",m.core);set("target",m.target);set("ambient",m.ambient);set("duration",m.duration);
     set("state","Status: "+m.status);set("finish","Forventet færdig: "+m.finish);
     set("updated",m.age.text);
-    el("old-note").hidden=!m.old;
-    set("old-note","Værdierne er skjult, da ingen temperaturændring er registreret i mindst 5 minutter. Kontrollér MEATER-appen.");
     el("fill").style.width=m.progress+"%";el("progress").setAttribute("aria-valuenow",String(Math.round(m.progress)));
     el("help").hidden=this._config.show_help===false && m.online;
   }
