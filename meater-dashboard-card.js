@@ -1,4 +1,4 @@
-const VERSION = "0.1.4";
+const VERSION = "0.1.5";
 const FIELDS = [
   ["internal", "Kernetemperatur"], ["ambient", "Omgivelsestemperatur"],
   ["target", "Måltemperatur"], ["cooking", "Tilberedning"],
@@ -148,6 +148,7 @@ class MeaterDashboardCard extends HTMLElement {
           <div><div class="label">Tid tilbage</div><div class="value" id="duration">—</div></div>
         </div>
         <div class="details"><div id="state"></div><div class="muted" id="finish"></div><div class="muted" id="updated"></div></div>
+        <div class="help" id="availability-note">Home Assistant kan være forsinket med at registrere en offline probe. DATA TILGÆNGELIGE betyder, at Home Assistant har data, ikke nødvendigvis at proben stadig er online. Sidst kendte temperaturer kan vises, indtil afbrydelsen registreres.</div>
         <div class="help" id="help">Bluetooth-modeller: Hold MEATER-appen aktiv i Bluetooth-rækkevidde og logget ind på Cloud. Wi-Fi-modeller skal selv være forbundet til Cloud. Visningen supplerer MEATER-appens alarmer.</div>
         <div class="version">v${VERSION}</div>
       </ha-card>`;
