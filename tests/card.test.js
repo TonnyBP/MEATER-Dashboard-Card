@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 globalThis.HTMLElement=class {};
 globalThis.customElements={get:()=>undefined,define:()=>{}};
 globalThis.window={};
-const {model,temp,remaining,status,discoverProbes,resolveConfig,registryFor,measurementAge}=await import("../meater-dashboard-card.js");
+const {model,temp,remaining,status,discoverProbes,resolveConfig,registryFor,measurementAge,apiSummary}=await import("../meater-dashboard-card.js");
 const s=(state,unit)=>({state,attributes:{unit_of_measurement:unit},last_updated:new Date().toISOString()});
 test("temperature units",()=>{assert.equal(temp(s("32.3","°C")),"32,3 °C");assert.equal(temp(s("212","°F")),"100,0 °C");assert.equal(temp(s("unavailable","°C")),"—");assert.equal(temp(s("32","K")),"—");});
 test("remaining timestamp",()=>{assert.equal(remaining(s("2026-12-09T18:00:00Z"),Date.parse("2026-12-09T17:06:00Z")).duration,"54 min");assert.equal(remaining(s("unknown")).duration,"—");});
@@ -96,4 +96,11 @@ test("Enhanced online data uses actual Cloud timestamp and estimated finish",()=
 });
 test("Enhanced missing status never shows temperatures as live",()=>{
   assert.equal(model({enhanced:true,internal:"a"},{a:s("23","°C")},now).online,false);
+});
+
+test("API summary retains time and HTTP status but hides diagnostic request count",()=>{
+  const text=apiSummary({last_api_response:"2026-12-10T09:44:57Z",http_status:200,request_count:32});
+  assert.match(text,/Seneste API-svar: .* · HTTP 200$/);
+  assert.equal(text.includes("#32"),false);
+  assert.equal(apiSummary({http_status:500}),"Seneste API-svar: — · HTTP 500");
 });
